@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Habit Loop: Group Interactive</title>
+    <!-- Tailwind CSS for layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inject Custom Brand Colours into Tailwind -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        slate: {
+                            50: '#edf1f8',   // Lightest background
+                            100: '#edf1f8',
+                            200: '#dae3f3',  // Light accents/borders
+                            300: '#abaac0',  // Muted elements
+                            400: '#abaac0',  // Muted text
+                            500: '#abaac0',
+                            600: '#12195b',  // Secondary dark text
+                            700: '#12195b',  // Primary dark text
+                            800: '#0a0c4f',  // Darker backgrounds
+                            900: '#08093E',  // Darkest background/headers
+                        },
+                        blue: {
+                            50: '#dae3f3',   // Light highlights
+                            100: '#dae3f3',
+                            500: '#0a0c4f',  // Active highlights
+                            600: '#0a0c4f',  // Primary buttons
+                            700: '#08093E',  // Button hover states
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Open Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Open Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <!-- FontAwesome for professional icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <style>
+        body {
+            background-color: #edf1f8;
+            font-family: 'Open Sans', system-ui, -apple-system, sans-serif;
+            color: #12195b;
+            user-select: none;
+        }
+
+        /* Flip Card Styling */
+        .flip-card-container {
+            perspective: 1000px;
+            /* Reduced min-height to remove excess white space */
+            min-height: 190px;
+            height: 100%;
+        }
+
+        .flip-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d;
+            cursor: pointer;
+            /* Use grid to layer faces while allowing dynamic height */
+            display: grid;
+        }
+
+        .flip-card-container.flipped .flip-card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .flip-card-front, .flip-card-back {
+            /* Put both faces in the same grid spot instead of absolute positioning */
+            grid-area: 1 / 1;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden; /* Fallback for Safari */
+            border-radius: 0.75rem;
+            padding: 1.25rem; /* Reduced padding to tighten layout */
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .flip-card-front {
+            background-color: #ffffff;
+            border: 2px solid #dae3f3;
+        }
+        
+        .flip-card-front:hover {
+            border-color: #abaac0;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        .flip-card-back {
+            background-color: #edf1f8;
+            border: 2px dashed #abaac0;
+            transform: rotateY(180deg);
+            align-items: center;
+            text-align: center;
+        }
+
+        /* Drag and Drop Styling */
+        .draggable-item {
+            cursor: grab;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+            touch-action: none;
+            background-color: white;
+            border: 2px solid #0a0c4f;
+            border-left-width: 6px;
+        }
+
+        .draggable-item:active {
+            cursor: grabbing;
+            transform: scale(0.98);
+        }
+
+        .draggable-item.selected {
+            border-color: #08093E;
+            box-shadow: 0 0 0 4px rgba(10, 12, 79, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .drop-zone {
+            min-height: 120px;
+            transition: all 0.3s ease;
+        }
+
+        .drop-zone.drag-over {
+            background-color: #dae3f3;
+            border-color: #0a0c4f;
+            transform: scale(1.02);
+        }
+
+        .drop-zone.correct {
+            background-color: #f0fdf4;
+            border-color: #22c55e;
+            border-style: solid;
+        }
+        
+        .drop-zone.incorrect {
+            background-color: #fef2f2;
+            border-color: #ef4444;
+            animation: shake 0.4s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+        }
+
+        /* The Path Visual */
+        .path-container {
+            position: relative;
+            transition: opacity 0.5s ease, filter 0.5s ease;
+        }
+
+        .path-locked {
+            opacity: 0.4;
+            filter: grayscale(100%);
+            pointer-events: none;
+        }
+
+        .path-line {
+            position: absolute;
+            top: 50%;
+            left: 5%;
+            right: 5%;
+            height: 4px;
+            background: linear-gradient(90deg, transparent 0%, #dae3f3 10%, #dae3f3 90%, transparent 100%);
+            z-index: 0;
+            border-radius: 4px;
+        }
+        
+        .path-line::after {
+            content: '';
+            position: absolute;
+            top: -3px;
+            left: 0;
+            right: 0;
+            height: 10px;
+            border-top: 4px dashed #abaac0;
+            z-index: 0;
+        }
+
+        .path-node {
+            position: relative;
+            z-index: 10;
+        }
+        
+        /* Lock Overlay */
+        #lock-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(237, 241, 248, 0.7);
+            backdrop-filter: blur(2px);
+            border-radius: 1rem;
+            transition: opacity 0.5s ease;
+        }
+        
+        .fade-transition {
+            transition: opacity 0.4s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-10 px-4 md:px-8">
+
+    <div class="w-full max-w-5xl bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-200">
+        
+        <!-- Header -->
+        <header class="bg-slate-900 text-white p-6 md:p-8 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-light tracking-wide">Deconstruct the Habit Loop</h1>
+                <p class="text-slate-400 mt-1 text-sm md:text-base">Group Activity: Discuss the prompts to reveal the elements, then sequence the loop.</p>
+            </div>
+            <div class="text-right hidden md:block">
+                <span id="scenario-counter" class="bg-blue-600 text-white px-4 py-2 rounded-full font-bold text-sm">
+                    Scenario 1 of 2
+                </span>
+            </div>
+        </header>
+
+        <div class="p-6 md:p-8 fade-transition" id="game-board">
+            
+            <!-- Scenario Description -->
+            <div class="bg-blue-50 border-l-4 border-blue-500 p-5 rounded-r-lg mb-8">
+                <h2 id="scenario-title" class="text-xl font-bold text-slate-800 mb-2">Scenario 1: The Micromanagement Reflex</h2>
+                <p id="scenario-text" class="text-slate-600 text-lg leading-relaxed">
+                    David, a department head, is under immense pressure to deliver a critical Q3 strategy presentation. His lead analyst submits a preliminary draft containing a few formatting inconsistencies and minor data gaps. Feeling a sudden spike in anxiety about the board's perception, David cancels his afternoon 1:1s, takes the document, and completely rewrites it himself late into the evening instead of providing feedback. He presents a flawless deck the next day, receiving praise from the executive team, but his analyst feels undermined and disengaged.
+                </p>
+            </div>
+
+            <!-- STEP 1: SOCRATIC DISCUSSION -->
+            <div class="mb-10">
+                <div class="flex items-center gap-3 mb-4 border-b border-gray-200 pb-2">
+                    <span class="bg-blue-600 text-white w-8 h-8 rounded-full flex items-center justify-center font-bold">1</span>
+                    <h3 class="text-xl font-bold text-slate-700">Discuss & Reveal</h3>
+                    <span class="text-sm text-slate-500 ml-auto" id="reveal-counter">0/3 Elements Revealed</span>
+                </div>
+                
+                <div id="socratic-cards" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Cards injected via JS -->
+                </div>
+            </div>
+
+            <!-- STEP 2: SEQUENCING THE PATH -->
+            <div class="relative">
+                <div class="flex flex-col mb-6 border-b border-gray-200 pb-4">
+                    <div class="flex items-center gap-3 mb-2">
+                        <span class="bg-slate-300 text-slate-600 w-8 h-8 rounded-full flex items-center justify-center font-bold" id="step-2-badge">2</span>
+                        <h3 class="text-xl font-bold text-slate-400 transition-colors duration-500" id="step-2-title">Sequence the Path</h3>
+                    </div>
+                    <p class="text-slate-400 transition-colors duration-500 text-sm md:text-base ml-11" id="step-2-desc">
+                        Now that you have identified the core elements, map them to the correct stages of the habit loop. Consider the chronological flow: what is the initial trigger, what is the resulting behaviour, and what psychological prize reinforces the cycle?
+                    </p>
+                </div>
+
+                <!-- Lock Overlay -->
+                <div id="lock-overlay">
+                    <div class="bg-white p-4 rounded-full shadow-lg text-slate-400 text-3xl mb-3">
+                        <i class="fa-solid fa-lock"></i>
+                    </div>
+                    <p class="font-bold text-slate-600">Discuss and flip all 3 cards above to unlock.</p>
+                </div>
+
+                <!-- Path & Drop Zones -->
+                <div id="path-area" class="path-container path-locked bg-slate-50 border border-slate-200 p-8 rounded-xl mb-6">
+                    <div class="path-line hidden md:block"></div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                        <!-- CUE Node -->
+                        <div class="path-node flex flex-col items-center">
+                            <div class="w-16 h-16 bg-white border-4 border-slate-700 rounded-full flex items-center justify-center text-2xl text-slate-700 shadow-md mb-3 z-10 relative">
+                                <i class="fa-regular fa-lightbulb bg-white p-1"></i>
+                            </div>
+                            <h3 class="font-bold text-lg uppercase tracking-wider text-slate-700 mb-4">1. Cue</h3>
+                            <div class="drop-zone w-full bg-white border-2 border-dashed border-slate-300 rounded-xl p-3 flex flex-col gap-2 items-center justify-center text-slate-400 shadow-inner" data-type="cue" id="zone-cue">
+                                <span class="placeholder-text text-sm">Drop here</span>
+                            </div>
+                        </div>
+
+                        <!-- ROUTINE Node -->
+                        <div class="path-node flex flex-col items-center">
+                            <div class="w-16 h-16 bg-white border-4 border-slate-700 rounded-full flex items-center justify-center text-2xl text-slate-700 shadow-md mb-3 z-10 relative">
+                                <i class="fa-solid fa-shoe-prints bg-white p-1"></i>
+                            </div>
+                            <h3 class="font-bold text-lg uppercase tracking-wider text-slate-700 mb-4">2. Routine</h3>
+                            <div class="drop-zone w-full bg-white border-2 border-dashed border-slate-300 rounded-xl p-3 flex flex-col gap-2 items-center justify-center text-slate-400 shadow-inner" data-type="routine" id="zone-routine">
+                                <span class="placeholder-text text-sm">Drop here</span>
+                            </div>
+                        </div>
+
+                        <!-- REWARD Node -->
+                        <div class="path-node flex flex-col items-center">
+                            <div class="w-16 h-16 bg-white border-4 border-slate-700 rounded-full flex items-center justify-center text-2xl text-slate-700 shadow-md mb-3 z-10 relative">
+                                <i class="fa-solid fa-medal bg-white p-1"></i>
+                            </div>
+                            <h3 class="font-bold text-lg uppercase tracking-wider text-slate-700 mb-4">3. Reward</h3>
+                            <div class="drop-zone w-full bg-white border-2 border-dashed border-slate-300 rounded-xl p-3 flex flex-col gap-2 items-center justify-center text-slate-400 shadow-inner" data-type="reward" id="zone-reward">
+                                <span class="placeholder-text text-sm">Drop here</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Item Bank (Initially Hidden visually, filled when cards flip) -->
+                <div id="item-bank-container" class="opacity-0 transition-opacity duration-500 pointer-events-none bg-blue-50/50 border border-blue-100 rounded-xl p-6 mb-8">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="font-bold text-slate-700"><i class="fa-solid fa-layer-group mr-2"></i> Revealed Elements</h3>
+                        <span class="text-xs text-slate-500 bg-white px-2 py-1 rounded border border-slate-200">Drag and drop or tap and drop</span>
+                    </div>
+                    
+                    <div id="item-bank" class="grid grid-cols-1 md:grid-cols-3 gap-4 min-h-[100px]">
+                        <!-- Draggable items injected here by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controls & Feedback -->
+            <div class="flex flex-col md:flex-row justify-between items-center gap-4 mt-4">
+                <div id="feedback-message" class="text-lg font-semibold opacity-0 transition-opacity duration-300">
+                    <!-- Feedback appears here -->
+                </div>
+                <div class="flex gap-4 w-full md:w-auto">
+                    <button id="btn-check" class="hidden flex-1 md:flex-none bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg shadow-md transition-colors" onclick="checkAnswers()">
+                        Check Group's Answer
+                    </button>
+                    <button id="btn-next" class="hidden flex-1 md:flex-none bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-8 rounded-lg shadow-md transition-colors" onclick="nextScenario()">
+                        Next Scenario <i class="fa-solid fa-arrow-right ml-2"></i>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Completion Screen (Hidden by default) -->
+    <div id="completion-screen" class="hidden w-full max-w-5xl bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-200 p-12 text-center">
+        <div class="text-6xl text-emerald-500 mb-6"><i class="fa-solid fa-circle-check"></i></div>
+        <h2 class="text-4xl font-bold text-slate-800 mb-4">Workshop Complete!</h2>
+        <p class="text-xl text-slate-600 mb-8 max-w-2xl mx-auto">Your group has successfully identified and sequenced the habit loops. Now it is time to discuss how to intervene on the cues or change these routines in practice.</p>
+        <button class="bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 px-8 rounded-lg shadow-md transition-colors" onclick="location.reload()">
+            <i class="fa-solid fa-rotate-right mr-2"></i> Restart Activity
+        </button>
+    </div>
+
+    <script>
+        // --- DATA ---
+        // Added Socratic questions designed to foster group discussion before revealing the element.
+        const scenarios = [
+            {
+                title: "Scenario 1: The Micromanagement Reflex",
+                text: "David, a department head, is under immense pressure to deliver a critical Q3 strategy presentation. His lead analyst submits a preliminary draft containing a few formatting inconsistencies and minor data gaps. Feeling a sudden spike in anxiety about the board's perception, David cancels his afternoon 1:1s, takes the document, and completely rewrites it himself late into the evening instead of providing feedback. He presents a flawless deck the next day, receiving praise from the executive team, but his analyst feels undermined and disengaged.",
+                items: [
+                    { id: "s1-a", type: "routine", question: "What is the actual behaviour David exhibits instead of effective leadership? What does he 'do'?", text: "Cancelling meetings to personally rewrite the team's work late into the evening." },
+                    { id: "s1-b", type: "reward", question: "What psychological 'prize' reinforces this unsustainable leadership habit? Consider the short-term payoff vs long-term cost.", text: "Immediate relief from anxiety, a false sense of control, and executive praise for a flawless outcome." },
+                    { id: "s1-c", type: "cue", question: "What is the specific trigger that kicks David's brain into automatic mode? Is it the document, or his internal state?", text: "Experiencing a sudden spike in anxiety and loss of control upon seeing minor errors in the draft." }
+                ]
+            },
+            {
+                title: "Scenario 2: The Culture of Overcommitment",
+                text: "During a tense executive leadership meeting, the Managing Director outlines a high-risk, vaguely defined transformation initiative and asks for a division to spearhead it. An uncomfortable silence falls over the room. Fearing she will appear uncommitted to the company's vision, Elena immediately volunteers her already at-capacity operations team. The MD publicly commends her dedication. Elena leaves the meeting feeling validated and indispensable, though she now has to explain to her burnt-out team why their strategic priorities have suddenly shifted again.",
+                items: [
+                    { id: "s2-a", type: "cue", question: "What is the complex trigger that initiates Elena's habit loop in this environment? Is it external or internal?", text: "The uncomfortable silence in the room combined with a fear of appearing uncommitted." },
+                    { id: "s2-b", type: "routine", question: "What is the problematic action she takes to resolve the tension in the room?", text: "Instinctively volunteering an already overworked team for a new initiative without consultation." },
+                    { id: "s2-c", type: "reward", question: "What immediate emotional payoff makes this detrimental behaviour likely to recur in future meetings?", text: "Public validation from the Managing Director and a temporary feeling of being indispensable." }
+                ]
+            }
+        ];
+
+        let currentScenarioIndex = 0;
+        let selectedElement = null;
+        let revealedCount = 0;
+
+        // --- DOM ELEMENTS ---
+        const gameBoard = document.getElementById('game-board');
+        const completionScreen = document.getElementById('completion-screen');
+        const socraticCardsContainer = document.getElementById('socratic-cards');
+        const itemBank = document.getElementById('item-bank');
+        const itemBankContainer = document.getElementById('item-bank-container');
+        const dropZones = document.querySelectorAll('.drop-zone');
+        const pathArea = document.getElementById('path-area');
+        const lockOverlay = document.getElementById('lock-overlay');
+        const feedbackMsg = document.getElementById('feedback-message');
+        const btnCheck = document.getElementById('btn-check');
+        const btnNext = document.getElementById('btn-next');
+        const revealCounter = document.getElementById('reveal-counter');
+        
+        // --- INITIALIZATION ---
+        function loadScenario(index) {
+            const scenario = scenarios[index];
+            revealedCount = 0;
+            
+            // Update Text
+            document.getElementById('scenario-title').textContent = scenario.title;
+            document.getElementById('scenario-text').textContent = scenario.text;
+            document.getElementById('scenario-counter').textContent = `Scenario ${index + 1} of ${scenarios.length}`;
+            revealCounter.textContent = `0/3 Elements Revealed`;
+
+            // Reset UI State
+            itemBank.innerHTML = '';
+            itemBankContainer.classList.add('opacity-0', 'pointer-events-none');
+            
+            // Lock Path
+            pathArea.classList.add('path-locked');
+            lockOverlay.style.opacity = '1';
+            lockOverlay.style.pointerEvents = 'auto';
+            
+            // Reset Step 2 styling
+            document.getElementById('step-2-badge').className = "bg-slate-300 text-slate-600 w-8 h-8 rounded-full flex items-center justify-center font-bold";
+            document.getElementById('step-2-title').className = "text-xl font-bold text-slate-400 transition-colors duration-500";
+            document.getElementById('step-2-desc').className = "text-slate-400 transition-colors duration-500 text-sm md:text-base ml-11";
+
+            dropZones.forEach(zone => {
+                const placeholder = zone.querySelector('.placeholder-text');
+                zone.innerHTML = ''; 
+                zone.appendChild(placeholder);
+                placeholder.style.display = 'block';
+                zone.className = 'drop-zone w-full bg-white border-2 border-dashed border-slate-300 rounded-xl p-3 flex flex-col gap-2 items-center justify-center text-slate-400 shadow-inner';
+            });
+
+            feedbackMsg.style.opacity = '0';
+            btnNext.classList.add('hidden');
+            btnCheck.classList.add('hidden'); // Hide check button until sequencing starts
+
+            // Generate Socratic Cards
+            socraticCardsContainer.innerHTML = '';
+            // Shuffle array so Cue, Routine, Reward aren't always in the same order
+            const shuffledItems = [...scenario.items].sort(() => Math.random() - 0.5);
+
+            shuffledItems.forEach((item, i) => {
+                const card = document.createElement('div');
+                card.className = 'flip-card-container w-full';
+                card.innerHTML = `
+                    <div class="flip-card-inner" onclick="flipCard(this, '${item.id}', '${item.type}', \`${item.text}\`)">
+                        <div class="flip-card-front">
+                            <div class="flex items-start gap-3">
+                                <div class="text-blue-500 text-lg mt-0.5"><i class="fa-solid fa-comments"></i></div>
+                                <div>
+                                    <h4 class="font-bold text-slate-700 mb-1">Group Prompt ${i + 1}</h4>
+                                    <p class="text-sm text-slate-600 italic leading-snug">"${item.question}"</p>
+                                </div>
+                            </div>
+                            <div class="text-center mt-3 pt-1">
+                                <span class="inline-block text-sm font-bold text-blue-600 bg-blue-50 px-4 py-1 rounded-full hover:bg-blue-100 transition-colors shadow-sm">
+                                    Flip to reveal
+                                </span>
+                            </div>
+                        </div>
+                        <div class="flip-card-back">
+                            <div class="flex flex-col items-center justify-center flex-grow w-full pt-1">
+                                <div class="text-blue-600 text-xl mb-1"><i class="fa-solid fa-unlock-keyhole"></i></div>
+                                <h4 class="font-bold text-slate-700 mb-1">Key Insight</h4>
+                                <p class="text-sm text-slate-600 line-clamp-3 px-2 leading-snug">"${item.text}"</p>
+                            </div>
+                            <div class="text-center mt-2 w-full">
+                                <span class="inline-block text-sm font-bold text-blue-600 bg-white border border-slate-200 px-6 py-1 rounded-full hover:bg-blue-50 hover:border-blue-200 transition-colors shadow-sm" title="Flip back to question">
+                                    <i class="fa-solid fa-arrow-right-arrow-left"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                socraticCardsContainer.appendChild(card);
+            });
+        }
+
+        // --- PHASE 1: FLIP AND REVEAL LOGIC ---
+        function flipCard(cardInner, id, type, text) {
+            const container = cardInner.parentElement;
+
+            // If already flipped, unflip it to let user read the question again
+            if (container.classList.contains('flipped')) {
+                container.classList.remove('flipped');
+                return;
+            }
+
+            // Flip to reveal
+            container.classList.add('flipped');
+            
+            // Only increment count and generate item the first time it is revealed
+            if (!container.dataset.revealed) {
+                container.dataset.revealed = 'true';
+                revealedCount++;
+                revealCounter.textContent = `${revealedCount}/3 Elements Revealed`;
+
+                // Create the corresponding draggable item in the bank
+                createDraggableItem(id, type, text);
+
+                // Check if all are revealed
+                if (revealedCount === 3) {
+                    setTimeout(() => unlockSequencingPhase(), 600); // Wait for final flip animation
+                }
+            }
+        }
+
+        function createDraggableItem(id, type, text) {
+            const el = document.createElement('div');
+            el.className = 'draggable-item shadow-sm rounded-lg p-4 text-slate-700 font-medium text-center hover:bg-slate-50 flex items-center shadow-md';
+            el.draggable = true;
+            el.id = id;
+            el.dataset.type = type;
+            el.innerHTML = `<i class="fa-solid fa-grip-vertical text-slate-300 mr-3 text-lg"></i> <span class="text-sm text-left leading-tight flex-1">${text}</span>`;
+            
+            el.addEventListener('dragstart', handleDragStart);
+            el.addEventListener('dragend', handleDragEnd);
+            el.addEventListener('click', handleItemClick);
+
+            itemBank.appendChild(el);
+        }
+
+        function unlockSequencingPhase() {
+            // Update Step 2 UI to Active
+            document.getElementById('step-2-badge').className = "bg-blue-600 text-white w-8 h-8 rounded-full flex items-center justify-center font-bold";
+            document.getElementById('step-2-title').className = "text-xl font-bold text-slate-800 transition-colors duration-500";
+            document.getElementById('step-2-desc').className = "text-slate-600 transition-colors duration-500 text-sm md:text-base ml-11";
+            
+            // Remove Locks
+            lockOverlay.style.opacity = '0';
+            lockOverlay.style.pointerEvents = 'none';
+            pathArea.classList.remove('path-locked');
+            
+            // Show Item Bank
+            itemBankContainer.classList.remove('opacity-0', 'pointer-events-none');
+            
+            // Show Check Button
+            btnCheck.classList.remove('hidden');
+
+            // Scroll down smoothly to focus on the next step
+            setTimeout(() => {
+                pathArea.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 200);
+        }
+
+        // --- PHASE 2: DRAG AND DROP LOGIC ---
+        function handleDragStart(e) {
+            e.dataTransfer.setData('text/plain', e.target.id);
+            setTimeout(() => e.target.classList.add('opacity-50'), 0);
+        }
+
+        function handleDragEnd(e) {
+            e.target.classList.remove('opacity-50');
+        }
+
+        dropZones.forEach(zone => {
+            zone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                zone.classList.add('drag-over');
+            });
+
+            zone.addEventListener('dragleave', () => {
+                zone.classList.remove('drag-over');
+            });
+
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zone.classList.remove('drag-over');
+                const id = e.dataTransfer.getData('text/plain');
+                const draggableElement = document.getElementById(id);
+                appendItemToZone(draggableElement, zone);
+            });
+            
+            zone.addEventListener('click', () => {
+                if (selectedElement) {
+                    appendItemToZone(selectedElement, zone);
+                    clearSelection();
+                }
+            });
+        });
+
+        itemBank.addEventListener('click', (e) => {
+            if (selectedElement && e.target === itemBank) {
+                appendItemToZone(selectedElement, itemBank);
+                clearSelection();
+            }
+        });
+        
+        itemBank.addEventListener('dragover', e => e.preventDefault());
+        itemBank.addEventListener('drop', e => {
+            e.preventDefault();
+            const id = e.dataTransfer.getData('text/plain');
+            appendItemToZone(document.getElementById(id), itemBank);
+        });
+
+        function handleItemClick(e) {
+            e.stopPropagation(); 
+            if (selectedElement === e.currentTarget) {
+                clearSelection();
+            } else {
+                clearSelection();
+                selectedElement = e.currentTarget;
+                selectedElement.classList.add('selected');
+            }
+        }
+
+        function clearSelection() {
+            if (selectedElement) {
+                selectedElement.classList.remove('selected');
+                selectedElement = null;
+            }
+        }
+
+        function appendItemToZone(item, zone) {
+            if (!item) return;
+            
+            if (zone.classList.contains('drop-zone')) {
+                zone.querySelector('.placeholder-text').style.display = 'none';
+                const existingItem = Array.from(zone.children).find(child => child.classList.contains('draggable-item'));
+                if (existingItem) {
+                    itemBank.appendChild(existingItem);
+                }
+            }
+            
+            zone.appendChild(item);
+            
+            if(zone.classList.contains('drop-zone')) {
+                 zone.classList.remove('incorrect', 'correct');
+                 zone.classList.add('border-dashed', 'border-slate-300', 'bg-white');
+            }
+
+            dropZones.forEach(z => {
+                const hasItem = Array.from(z.children).some(child => child.classList.contains('draggable-item'));
+                if (!hasItem) z.querySelector('.placeholder-text').style.display = 'block';
+            });
+        }
+
+        // --- VALIDATION LOGIC ---
+        function checkAnswers() {
+            let allCorrect = true;
+            let itemsPlaced = 0;
+
+            dropZones.forEach(zone => {
+                const item = Array.from(zone.children).find(child => child.classList.contains('draggable-item'));
+                const expectedType = zone.dataset.type;
+
+                zone.classList.remove('correct', 'incorrect', 'border-dashed', 'border-slate-300', 'bg-white');
+
+                if (item) {
+                    itemsPlaced++;
+                    if (item.dataset.type === expectedType) {
+                        zone.classList.add('correct');
+                    } else {
+                        zone.classList.add('incorrect');
+                        allCorrect = false;
+                        
+                        setTimeout(() => {
+                            appendItemToZone(item, itemBank);
+                        }, 800);
+                    }
+                } else {
+                    zone.classList.add('border-dashed', 'border-slate-300', 'bg-white'); 
+                    allCorrect = false;
+                }
+            });
+
+            if (itemsPlaced < 3) {
+                showFeedback("Please place all elements on the path before checking.", "text-orange-500", "fa-circle-exclamation");
+            } else if (allCorrect) {
+                showFeedback("Excellent work! The sequence is correct.", "text-emerald-500", "fa-circle-check");
+                btnCheck.classList.add('hidden');
+                btnNext.classList.remove('hidden');
+            } else {
+                showFeedback("Not quite. Discuss the elements again and correct the sequence.", "text-red-500", "fa-circle-xmark");
+            }
+        }
+
+        function showFeedback(text, colorClass, iconClass) {
+            feedbackMsg.innerHTML = `<i class="fa-solid ${iconClass} mr-2"></i> ${text}`;
+            feedbackMsg.className = `text-lg font-semibold transition-opacity duration-300 ${colorClass}`;
+            feedbackMsg.style.opacity = '1';
+        }
+
+        function nextScenario() {
+            currentScenarioIndex++;
+            if (currentScenarioIndex < scenarios.length) {
+                gameBoard.style.opacity = '0';
+                setTimeout(() => {
+                    loadScenario(currentScenarioIndex);
+                    gameBoard.style.opacity = '1';
+                    // Scroll back to top
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }, 400);
+            } else {
+                document.querySelector('header').style.display = 'none';
+                gameBoard.style.display = 'none';
+                completionScreen.classList.remove('hidden');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        // Start the app
+        loadScenario(0);
+    </script>
+</body>
+</html>
